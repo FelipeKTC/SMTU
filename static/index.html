@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SMTU — Central de Monitoramento de Tráfego Urbano</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body>
+
+  <!-- ================= LOGIN / CADASTRO ================= -->
+  <section id="view-login" class="login-wrap" hidden>
+    <div class="login-card">
+      <div class="login-brand">
+        <h1>SMTU</h1>
+        <p>Central de Monitoramento de Tráfego Urbano</p>
+      </div>
+
+      <div class="login-tabs">
+        <button id="tab-login" class="active" type="button">Entrar</button>
+        <button id="tab-cadastro" type="button">Cadastrar operador</button>
+      </div>
+
+      <form id="form-login" autocomplete="off">
+        <label>Login <input name="login" required></label>
+        <label>Senha <input name="senha" type="password" required></label>
+        <p id="login-erro" class="form-erro" hidden></p>
+        <button class="btn primary full" type="submit">Entrar no sistema</button>
+      </form>
+
+      <form id="form-cadastro" hidden autocomplete="off">
+        <label>Nome completo <input name="nome" required></label>
+        <label>E-mail institucional <input name="email" type="email" required></label>
+        <label>Login <input name="login" required></label>
+        <label>Senha (mín. 6 caracteres) <input name="senha" type="password" minlength="6" required></label>
+        <p id="cadastro-erro" class="form-erro" hidden></p>
+        <button class="btn primary full" type="submit">Cadastrar</button>
+      </form>
+
+      <p class="login-hint">Ambiente de demonstração — <code>admin / admin123</code> ou <code>operador / op12345</code></p>
+    </div>
+  </section>
+
+  <!-- ================= APLICAÇÃO ================= -->
+  <div id="app" hidden>
+    <header class="topbar">
+      <div class="brand"><b>SMTU</b> <span class="tag">MVP</span></div>
+
+      <nav class="nav" id="nav">
+        <button data-view="dashboard" class="active">Dashboard</button>
+        <button data-view="ocorrencias">Ocorrências</button>
+        <button data-view="stats">Estatísticas</button>
+        <button data-view="perfil">Perfil</button>
+      </nav>
+
+      <div class="topbar-right">
+        <label class="volume" title="Volume do alerta sonoro (RNF2.4)">Volume <input id="volume" type="range" min="0" max="100" value="60"></label>
+        <span id="relogio" class="relogio">--:--:--</span>
+        <span id="usuario" class="chip">—</span>
+        <button id="btn-logout" class="btn ghost">Sair</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- ======== DASHBOARD ======== -->
+      <section id="view-dashboard" class="view">
+        <aside class="painel-alertas">
+          <h2>Alertas ativos (<span id="badge-alertas" class="badge">0</span>)</h2>
+          <ul id="lista-alertas"></ul>
+          <p id="sem-alertas" class="vazio">Nenhum alerta ativo.<br>Monitoramento normal.</p>
+        </aside>
+        <div class="mapa-wrap">
+          <svg id="mapa" viewBox="0 0 1000 620" role="img" aria-label="Mapa da cidade com câmeras"></svg>
+          <div class="mapa-legenda">
+            <span><i class="leg verde"></i> Online</span>
+            <span><i class="leg vermelho"></i> Alerta ativo</span>
+            <span><i class="leg cinza"></i> Sem sinal</span>
+            <span><i class="leg barra"></i> barra ao lado da câmera = densidade do fluxo</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ======== OCORRÊNCIAS (CRUD) ======== -->
+      <section id="view-ocorrencias" class="view" hidden>
+        <div class="toolbar">
+          <h1 class="view-titulo">Ocorrências</h1>
+          <select id="filtro-status" aria-label="Filtrar por status">
+            <option value="">Status: todos</option>
+            <option>Pendente</option>
+            <option>Em Avaliação</option>
+            <option>Atendido</option>
+            <option>Descartado</option>
+          </select>
+          <select id="filtro-tipo" aria-label="Filtrar por tipo">
+            <option value="">Tipo: todos</option>
+            <option>Acidente</option>
+            <option>Veículo Parado</option>
+            <option>Congestionamento</option>
+          </select>
+          <button id="btn-nova" class="btn primary">Nova ocorrência</button>
+        </div>
+        <table class="tabela">
+          <thead>
+            <tr><th>#</th><th>Tipo</th><th>Câmera</th><th>Status</th><th>Origem</th><th>Confiança</th><th>Registro</th><th>Ações</th></tr>
+          </thead>
+          <tbody id="corpo-tabela"></tbody>
+        </table>
+        <p id="tabela-vazia" class="vazio" hidden>Nenhuma ocorrência encontrada com os filtros atuais.</p>
+      </section>
+
+      <!-- ======== ESTATÍSTICAS ======== -->
+      <section id="view-stats" class="view" hidden>
+        <h1 class="view-titulo">Estatísticas de operação</h1>
+        <div class="cards" id="cards-resumo"></div>
+        <div class="grade-charts">
+          <div class="chart-card"><h3>Ocorrências por tipo</h3><div id="chart-tipo"></div></div>
+          <div class="chart-card"><h3>Ocorrências por status</h3><div id="chart-status"></div></div>
+          <div class="chart-card"><h3>Câmeras mais críticas</h3><div id="chart-cameras"></div></div>
+          <div class="chart-card wide"><h3>Ocorrências nas últimas 24 horas</h3><div id="chart-24h"></div></div>
+        </div>
+      </section>
+
+      <!-- ======== PERFIL ======== -->
+      <section id="view-perfil" class="view" hidden>
+        <h1 class="view-titulo">Meu perfil</h1>
+        <div class="grade-perfil">
+          <div class="card">
+            <h3>Dados do operador</h3>
+            <form id="form-perfil">
+              <label>Nome completo <input id="perfil-nome" required></label>
+              <label>E-mail <input id="perfil-email" type="email" required></label>
+              <label>Turno
+                <select id="perfil-turno">
+                  <option>Diurno</option><option>Noturno</option><option>Integral</option>
+                </select>
+              </label>
+              <p id="perfil-erro" class="form-erro" hidden></p>
+              <button class="btn primary" type="submit">Salvar dados</button>
+            </form>
+            <p class="meta" id="perfil-meta"></p>
+          </div>
+          <div class="card">
+            <h3>Alterar senha</h3>
+            <form id="form-senha">
+              <label>Senha atual <input id="senha-atual" type="password" required></label>
+              <label>Nova senha (mín. 6) <input id="senha-nova" type="password" minlength="6" required></label>
+              <label>Confirmar nova senha <input id="senha-confirmar" type="password" minlength="6" required></label>
+              <p id="senha-erro" class="form-erro" hidden></p>
+              <button class="btn primary" type="submit">Alterar senha</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ================= MODAL DE VALIDAÇÃO (quadro da câmera) ================= -->
+  <dialog id="modal-feed">
+    <div class="modal-grid">
+      <div class="feed-wrap">
+        <div id="feed-quadro" class="feed-quadro"></div>
+        <p id="feed-aviso" class="feed-aviso" hidden>Sinal da câmera indisponível — exibindo último frame capturado.</p>
+      </div>
+      <div class="feed-info">
+        <h3 id="feed-titulo">—</h3>
+        <p id="feed-camera" class="meta"></p>
+        <div class="chips">
+          <span id="feed-tipo" class="chip-tipo"></span>
+          <span id="feed-status" class="chip-status"></span>
+          <span id="feed-confianca" class="chip"></span>
+        </div>
+        <p id="feed-descricao"></p>
+        <p class="meta" id="feed-historico"></p>
+        <div class="feed-botoes">
+          <button id="btn-confirmar" class="btn danger">Confirmar Ocorrência e Acionar Agentes</button>
+          <button id="btn-descartar" class="btn ghost">Descartar Falso Positivo</button>
+          <button id="btn-fechar-modal" class="btn outline">Fechar</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ================= NOVA OCORRÊNCIA (MANUAL) ================= -->
+  <dialog id="modal-nova">
+    <form id="form-nova">
+      <h3>Nova ocorrência (registro manual)</h3>
+      <label>Câmera <select id="nova-camera" required></select></label>
+      <label>Tipo
+        <select id="nova-tipo" required>
+          <option>Acidente</option>
+          <option>Veículo Parado</option>
+          <option>Congestionamento</option>
+        </select>
+      </label>
+      <label>Descrição <textarea id="nova-descricao" rows="2" placeholder="Ex.: relato da guarda municipal..."></textarea></label>
+      <p id="nova-erro" class="form-erro" hidden></p>
+      <div class="dialog-botoes">
+        <button type="button" class="btn outline" id="btn-cancelar-nova">Cancelar</button>
+        <button type="submit" class="btn primary">Registrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ================= EDITAR OCORRÊNCIA ================= -->
+  <dialog id="modal-editar">
+    <form id="form-editar">
+      <h3>Editar ocorrência #<span id="editar-id"></span></h3>
+      <label>Tipo
+        <select id="editar-tipo" required>
+          <option>Acidente</option>
+          <option>Veículo Parado</option>
+          <option>Congestionamento</option>
+        </select>
+      </label>
+      <label>Descrição <textarea id="editar-descricao" rows="2"></textarea></label>
+      <p id="editar-erro" class="form-erro" hidden></p>
+      <div class="dialog-botoes">
+        <button type="button" class="btn outline" id="btn-cancelar-editar">Cancelar</button>
+        <button type="submit" class="btn primary">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="conn-banner" hidden>Conexão com a central perdida — reconectando em 5 s (dados exibidos em cache local — RNF2.3).</div>
+  <div id="toast" hidden></div>
+
+  <script src="/js/script.js" defer></script>
+</body>
+</html>
